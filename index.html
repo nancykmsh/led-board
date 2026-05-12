@@ -1,0 +1,243 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>全螢幕大字報 v9</title>
+    <style>
+        :root {
+            --bg-color: #000;
+            --text-color: #00ff00;
+            --font-family: sans-serif; 
+        }
+
+        body, html {
+            margin: 0; padding: 0;
+            width: 100%; height: 100%;
+            background-color: var(--bg-color);
+            color: var(--text-color);
+            font-family: var(--font-family);
+            overflow: hidden;
+        }
+
+        #menu {
+            display: flex; flex-direction: column;
+            justify-content: center; align-items: center;
+            height: 100%; background: #1a1a1a;
+        }
+
+        .controls {
+            background: #333; padding: 35px;
+            border-radius: 20px; text-align: center;
+            border: 1px solid #444;
+            box-shadow: 0 15px 35px rgba(0,0,0,0.6);
+        }
+
+        button {
+            font-size: 1.25rem; padding: 14px 28px;
+            margin: 10px; cursor: pointer;
+            background: #444; color: white;
+            border: none; border-radius: 12px;
+            transition: all 0.2s;
+            font-family: var(--font-family);
+        }
+
+        button:hover { background: #555; transform: translateY(-2px); }
+
+        .switch-container {
+            margin-bottom: 25px; display: flex;
+            align-items: center; justify-content: center; gap: 15px;
+            font-weight: bold; color: #ccc;
+        }
+
+        #display-container {
+            display: none; position: fixed;
+            top: 0; left: 0; width: 100vw; height: 100vh;
+            background: black; z-index: 100;
+            cursor: none; 
+        }
+
+        .mode-marquee { display: flex; align-items: center; white-space: nowrap; }
+        .mode-marquee #display-text {
+            font-size: 50vh; font-weight: normal; 
+            padding-left: 100%;
+            animation: scroll linear infinite;
+        }
+
+        .mode-static { display: flex; justify-content: center; align-items: center; }
+        .mode-static #display-text {
+            font-weight: normal; text-align: center;
+            white-space: nowrap; display: inline-block;
+            line-height: 1.2;
+        }
+
+        @keyframes scroll {
+            0% { transform: translateX(0); }
+            100% { transform: translateX(-100%); }
+        }
+
+        #info-box {
+            position: fixed; bottom: 40px; right: 40px;
+            text-align: right; z-index: 110;
+            background: rgba(20, 20, 20, 0.7);
+            padding: 15px 25px; border-radius: 20px;
+            backdrop-filter: blur(5px);
+        }
+
+        #date { font-size: 1.1rem; color: rgba(0, 255, 0, 0.7); margin-bottom: 4px; font-weight: normal; }
+        #clock { font-size: 3rem; color: var(--text-color); font-weight: bold; line-height: 1; }
+
+        .fs-note { font-size: 0.85rem; color: #888; margin-top: 15px; }
+    </style>
+</head>
+<body>
+
+    <div id="menu">
+        <div class="controls">
+            <h2 style="margin-top:0;">大字報設定</h2>
+            <div class="switch-container">
+                <span id="label-static" style="color: var(--text-color);">靜態顯示</span>
+                <input type="range" id="mode-switch" min="0" max="1" value="0" style="width: 60px; cursor: pointer;">
+                <span id="label-marquee">跑馬燈</span>
+            </div>
+            <button onclick="triggerDisplay('去上廁所了 🚽')">去上廁所了 🚽</button>
+            <button onclick="triggerDisplay('我在旁邊會客區')">我在旁邊會客區</button>
+            <button onclick="customMsg()">自訂訊息</button>
+            <p class="fs-note">※ 點擊按鈕將進入「防止休眠」模式</p>
+        </div>
+    </div>
+
+    <div id="display-container" onclick="closeDisplay()">
+        <div id="display-text"></div>
+        <div id="info-box">
+            <div id="date"></div>
+            <div id="clock"></div>
+        </div>
+    </div>
+
+    <script>
+        const modeSwitch = document.getElementById('mode-switch');
+        const container = document.getElementById('display-container');
+        const displayText = document.getElementById('display-text');
+        const menu = document.getElementById('menu');
+        
+        let wakeLock = null; // 用來存放螢幕鎖定物件
+
+        // 核心功能：啟動螢幕防休眠
+        async function requestWakeLock() {
+            try {
+                if ('wakeLock' in navigator) {
+                    wakeLock = await navigator.wakeLock.request('screen');
+                    console.log('螢幕防休眠已啟動');
+                }
+            } catch (err) {
+                console.error(`防休眠啟動失敗: ${err.name}, ${err.message}`);
+            }
+        }
+
+        // 核心功能：釋放螢幕鎖定
+        function releaseWakeLock() {
+            if (wakeLock !== null) {
+                wakeLock.release();
+                wakeLock = null;
+                console.log('螢幕防休眠已解除');
+            }
+        }
+
+        function updateDateTime() {
+            const now = new Date();
+            const y = now.getFullYear();
+            const m = now.getMonth() + 1;
+            const d = now.getDate();
+            const weekDays = ['日', '一', '二', '三', '四', '五', '六'];
+            const dayName = weekDays[now.getDay()];
+            document.getElementById('date').textContent = `${y}年${m}月${d}日 (週${dayName})`;
+            const hh = String(now.getHours()).padStart(2, '0');
+            const mm = String(now.getMinutes()).padStart(2, '0');
+            document.getElementById('clock').textContent = `${hh}:${mm}`;
+        }
+        setInterval(updateDateTime, 1000);
+        updateDateTime();
+
+        modeSwitch.oninput = function() {
+            document.getElementById('label-static').style.color = this.value == 0 ? "var(--text-color)" : "#ccc";
+            document.getElementById('label-marquee').style.color = this.value == 1 ? "var(--text-color)" : "#ccc";
+        };
+
+        function enterFullscreen() {
+            const docEl = document.documentElement;
+            if (docEl.requestFullscreen) docEl.requestFullscreen();
+            else if (docEl.webkitRequestFullscreen) docEl.webkitRequestFullscreen();
+        }
+
+        function exitFullscreen() {
+            if (document.fullscreenElement || document.webkitFullscreenElement) {
+                if (document.exitFullscreen) document.exitFullscreen();
+            }
+        }
+
+        function triggerDisplay(text) {
+            const isMarquee = modeSwitch.value == "1";
+            displayText.textContent = text;
+            
+            enterFullscreen();
+            requestWakeLock(); // 進入時啟動防休眠
+
+            displayText.style.animation = 'none';
+            displayText.style.fontSize = ''; 
+            
+            if (isMarquee) {
+                container.className = 'mode-marquee';
+                const duration = Math.max(4, text.length * 1.5);
+                setTimeout(() => {
+                    displayText.style.animation = `scroll ${duration}s linear infinite`;
+                }, 10);
+            } else {
+                container.className = 'mode-static';
+                container.style.display = 'flex';
+                autoFitStaticText();
+            }
+            container.style.display = 'flex';
+            menu.style.display = 'none';
+        }
+
+        function autoFitStaticText() {
+            const padding = 150; 
+            const maxWidth = window.innerWidth - padding;
+            const maxHeight = window.innerHeight - padding;
+            let fontSize = 600; 
+            displayText.style.fontSize = fontSize + 'px';
+            while ((displayText.offsetWidth > maxWidth || displayText.offsetHeight > maxHeight) && fontSize > 10) {
+                fontSize -= 2;
+                displayText.style.fontSize = fontSize + 'px';
+            }
+        }
+
+        function closeDisplay() {
+            exitFullscreen();
+            releaseWakeLock(); // 返回時釋放鎖定
+            container.style.display = 'none';
+            menu.style.display = 'flex';
+        }
+
+        function customMsg() {
+            const msg = prompt("請輸入自訂訊息：", "馬上回來");
+            if (msg) triggerDisplay(msg);
+        }
+
+        // 處理視窗縮放
+        window.onresize = () => {
+            if (container.style.display === 'flex' && modeSwitch.value == "0") {
+                autoFitStaticText();
+            }
+        };
+
+        // 當切換分頁或縮小視窗時，鎖定通常會失效，重新回到畫面時需補救
+        document.addEventListener('visibilitychange', async () => {
+            if (wakeLock !== null && document.visibilityState === 'visible') {
+                await requestWakeLock();
+            }
+        });
+    </script>
+</body>
+</html>
