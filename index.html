@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>全螢幕大字報 v9</title>
+    <title>全螢幕大字報 v13</title>
     <style>
         :root {
             --bg-color: #000;
@@ -27,15 +27,16 @@
         }
 
         .controls {
-            background: #333; padding: 35px;
+            background: #333; padding: 30px;
             border-radius: 20px; text-align: center;
             border: 1px solid #444;
             box-shadow: 0 15px 35px rgba(0,0,0,0.6);
+            max-width: 90%;
         }
 
         button {
-            font-size: 1.25rem; padding: 14px 28px;
-            margin: 10px; cursor: pointer;
+            font-size: 1.2rem; padding: 12px 24px;
+            margin: 8px; cursor: pointer;
             background: #444; color: white;
             border: none; border-radius: 12px;
             transition: all 0.2s;
@@ -45,7 +46,7 @@
         button:hover { background: #555; transform: translateY(-2px); }
 
         .switch-container {
-            margin-bottom: 25px; display: flex;
+            margin-bottom: 20px; display: flex;
             align-items: center; justify-content: center; gap: 15px;
             font-weight: bold; color: #ccc;
         }
@@ -57,18 +58,25 @@
             cursor: none; 
         }
 
-        .mode-marquee { display: flex; align-items: center; white-space: nowrap; }
+        #display-text {
+            white-space: pre-wrap; 
+            word-wrap: break-word;
+            font-weight: normal; 
+            line-height: 1.2;
+            text-align: center;
+        }
+
+        .mode-marquee { display: flex; align-items: center; }
         .mode-marquee #display-text {
-            font-size: 50vh; font-weight: normal; 
+            font-size: 50vh; 
             padding-left: 100%;
             animation: scroll linear infinite;
+            white-space: nowrap;
         }
 
         .mode-static { display: flex; justify-content: center; align-items: center; }
         .mode-static #display-text {
-            font-weight: normal; text-align: center;
-            white-space: nowrap; display: inline-block;
-            line-height: 1.2;
+            display: inline-block;
         }
 
         @keyframes scroll {
@@ -86,7 +94,7 @@
 
         #date { font-size: 1.1rem; color: rgba(0, 255, 0, 0.7); margin-bottom: 4px; font-weight: normal; }
         #clock { font-size: 3rem; color: var(--text-color); font-weight: bold; line-height: 1; }
-
+        
         .fs-note { font-size: 0.85rem; color: #888; margin-top: 15px; }
     </style>
 </head>
@@ -100,10 +108,13 @@
                 <input type="range" id="mode-switch" min="0" max="1" value="0" style="width: 60px; cursor: pointer;">
                 <span id="label-marquee">跑馬燈</span>
             </div>
+            
             <button onclick="triggerDisplay('去上廁所了 🚽')">去上廁所了 🚽</button>
             <button onclick="triggerDisplay('我在旁邊會客區')">我在旁邊會客區</button>
+            <button onclick="triggerDisplay('待機中\n輕聲喚醒⬇')">待機中/輕聲喚醒 ⬇</button>
             <button onclick="customMsg()">自訂訊息</button>
-            <p class="fs-note">※ 點擊按鈕將進入「防止休眠」模式</p>
+            
+            <p class="fs-note">※ 邊距已調增至 80px，畫面更寬鬆</p>
         </div>
     </div>
 
@@ -121,40 +132,25 @@
         const displayText = document.getElementById('display-text');
         const menu = document.getElementById('menu');
         
-        let wakeLock = null; // 用來存放螢幕鎖定物件
+        let wakeLock = null;
 
-        // 核心功能：啟動螢幕防休眠
         async function requestWakeLock() {
             try {
                 if ('wakeLock' in navigator) {
                     wakeLock = await navigator.wakeLock.request('screen');
-                    console.log('螢幕防休眠已啟動');
                 }
-            } catch (err) {
-                console.error(`防休眠啟動失敗: ${err.name}, ${err.message}`);
-            }
+            } catch (err) { console.log('WakeLock failed'); }
         }
 
-        // 核心功能：釋放螢幕鎖定
         function releaseWakeLock() {
-            if (wakeLock !== null) {
-                wakeLock.release();
-                wakeLock = null;
-                console.log('螢幕防休眠已解除');
-            }
+            if (wakeLock !== null) { wakeLock.release(); wakeLock = null; }
         }
 
         function updateDateTime() {
             const now = new Date();
-            const y = now.getFullYear();
-            const m = now.getMonth() + 1;
-            const d = now.getDate();
             const weekDays = ['日', '一', '二', '三', '四', '五', '六'];
-            const dayName = weekDays[now.getDay()];
-            document.getElementById('date').textContent = `${y}年${m}月${d}日 (週${dayName})`;
-            const hh = String(now.getHours()).padStart(2, '0');
-            const mm = String(now.getMinutes()).padStart(2, '0');
-            document.getElementById('clock').textContent = `${hh}:${mm}`;
+            document.getElementById('date').textContent = `${now.getFullYear()}年${now.getMonth()+1}月${now.getDate()}日 (週${weekDays[now.getDay()]})`;
+            document.getElementById('clock').textContent = `${String(now.getHours()).padStart(2,'0')}:${String(now.getMinutes()).padStart(2,'0')}`;
         }
         setInterval(updateDateTime, 1000);
         updateDateTime();
@@ -164,24 +160,14 @@
             document.getElementById('label-marquee').style.color = this.value == 1 ? "var(--text-color)" : "#ccc";
         };
 
-        function enterFullscreen() {
-            const docEl = document.documentElement;
-            if (docEl.requestFullscreen) docEl.requestFullscreen();
-            else if (docEl.webkitRequestFullscreen) docEl.webkitRequestFullscreen();
-        }
-
-        function exitFullscreen() {
-            if (document.fullscreenElement || document.webkitFullscreenElement) {
-                if (document.exitFullscreen) document.exitFullscreen();
-            }
-        }
-
         function triggerDisplay(text) {
             const isMarquee = modeSwitch.value == "1";
             displayText.textContent = text;
             
-            enterFullscreen();
-            requestWakeLock(); // 進入時啟動防休眠
+            if (document.documentElement.requestFullscreen) {
+                document.documentElement.requestFullscreen();
+            }
+            requestWakeLock();
 
             displayText.style.animation = 'none';
             displayText.style.fontSize = ''; 
@@ -202,11 +188,14 @@
         }
 
         function autoFitStaticText() {
-            const padding = 150; 
+            // 本次修改：將原本 120 (60+60) 修改為 160 (80+80)
+            const padding = 160; 
             const maxWidth = window.innerWidth - padding;
             const maxHeight = window.innerHeight - padding;
             let fontSize = 600; 
+            
             displayText.style.fontSize = fontSize + 'px';
+            
             while ((displayText.offsetWidth > maxWidth || displayText.offsetHeight > maxHeight) && fontSize > 10) {
                 fontSize -= 2;
                 displayText.style.fontSize = fontSize + 'px';
@@ -214,25 +203,27 @@
         }
 
         function closeDisplay() {
-            exitFullscreen();
-            releaseWakeLock(); // 返回時釋放鎖定
+            if (document.fullscreenElement) {
+                document.exitFullscreen();
+            }
+            releaseWakeLock();
             container.style.display = 'none';
             menu.style.display = 'flex';
         }
 
         function customMsg() {
-            const msg = prompt("請輸入自訂訊息：", "馬上回來");
-            if (msg) triggerDisplay(msg);
+            const msg = prompt("請輸入訊息 (換行請打 \\n)：", "第一行\n第二行");
+            if (msg) {
+                triggerDisplay(msg.replace(/\\n/g, '\n'));
+            }
         }
 
-        // 處理視窗縮放
         window.onresize = () => {
             if (container.style.display === 'flex' && modeSwitch.value == "0") {
                 autoFitStaticText();
             }
         };
 
-        // 當切換分頁或縮小視窗時，鎖定通常會失效，重新回到畫面時需補救
         document.addEventListener('visibilitychange', async () => {
             if (wakeLock !== null && document.visibilityState === 'visible') {
                 await requestWakeLock();
