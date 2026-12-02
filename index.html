@@ -34,6 +34,13 @@
             max-width: 90%;
         }
 
+        .button-group {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: center;
+            align-items: center;
+        }
+
         button {
             font-size: 1.2rem; padding: 12px 24px;
             margin: 8px; cursor: pointer;
@@ -44,6 +51,65 @@
         }
 
         button:hover { background: #555; transform: translateY(-2px); }
+
+        .add-btn {
+            background: #2b4c3f;
+            border: 1px dashed #5ab88a;
+            color: #d8f8e8;
+        }
+
+        .add-btn:hover {
+            background: #355e4e;
+        }
+
+        .custom-btn-wrap {
+            position: relative;
+            display: inline-block;
+            margin: 8px;
+        }
+
+        .custom-btn {
+            margin: 0;
+            background: #25364a;
+            border: 1px solid #4f78a8;
+            color: #e6f1ff;
+            padding-right: 28px;
+        }
+
+        .custom-btn:hover {
+            background: #2f455e;
+        }
+
+        .delete-btn {
+            position: absolute;
+            top: -6px;
+            right: -6px;
+            width: 20px;
+            height: 20px;
+            margin: 0;
+            padding: 0;
+            border-radius: 50%;
+            font-size: 0.85rem;
+            line-height: 18px;
+            text-align: center;
+            background: rgba(20, 20, 20, 0.9);
+            color: #ff8a8a;
+            border: 1px solid rgba(255, 138, 138, 0.5);
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.15s ease, background-color 0.15s ease, transform 0.15s ease;
+        }
+
+        .custom-btn-wrap:hover .delete-btn {
+            opacity: 1;
+            pointer-events: auto;
+        }
+
+        .delete-btn:hover {
+            background: #c93b3b;
+            color: #fff;
+            transform: scale(1.1);
+        }
 
         .switch-container {
             margin-bottom: 20px; display: flex;
@@ -109,14 +175,17 @@
                 <span id="label-marquee">跑馬燈</span>
             </div>
             
-            <button onclick="triggerDisplay('去上廁所了 🚽')">去上廁所了 🚽</button>
-            <button onclick="triggerDisplay('我在旁邊會客區')">我在旁邊會客區</button>
-            <button onclick="triggerDisplay('I\'m in\n自然科辦公室')">I'm in / 自然科辦公室</button>
-            <button onclick="triggerDisplay('跑公文中……')">跑公文中……</button>
-            <button onclick="triggerDisplay('我去開會囉')">我去開會囉</button>
-            <button onclick="triggerDisplay('暫離\n稍後回來')">暫離 / 稍後回來</button>
-            <button onclick="triggerDisplay('待機中\n輕聲喚醒⬇')">待機中/輕聲喚醒 ⬇</button>
-            <button onclick="customMsg()">自訂訊息</button>
+            <div class="button-group" id="preset-buttons">
+                <button onclick="triggerDisplay('去上廁所了 🚽')">去上廁所了 🚽</button>
+                <button onclick="triggerDisplay('我在旁邊會客區')">我在旁邊會客區</button>
+                <button onclick="triggerDisplay('I\'m in\n自然科辦公室')">I'm in / 自然科辦公室</button>
+                <button onclick="triggerDisplay('跑公文中……')">跑公文中……</button>
+                <button onclick="triggerDisplay('我去開會囉')">我去開會囉</button>
+                <button onclick="triggerDisplay('暫時離開座位\n稍後回來')">暫離 / 稍後回來</button>
+                <button onclick="triggerDisplay('待機中\n輕聲喚醒⬇')">待機中/輕聲喚醒 ⬇</button>
+                <button onclick="customMsg()">自訂訊息</button>
+                <button class="add-btn" onclick="addFavoriteMsg()">＋ 新增常用</button>
+            </div>
             
             <p class="fs-note">※ 邊距已調增至 80px，畫面更寬鬆</p>
         </div>
@@ -131,12 +200,92 @@
     </div>
 
     <script>
+        const STORAGE_KEY = 'fullscreen_marquee_v13_custom_presets';
         const modeSwitch = document.getElementById('mode-switch');
         const container = document.getElementById('display-container');
         const displayText = document.getElementById('display-text');
         const menu = document.getElementById('menu');
+        const presetButtons = document.getElementById('preset-buttons');
         
         let wakeLock = null;
+
+        function loadCustomPresets() {
+            try {
+                const raw = localStorage.getItem(STORAGE_KEY);
+                const parsed = raw ? JSON.parse(raw) : [];
+                return Array.isArray(parsed) ? parsed : [];
+            } catch (err) {
+                console.log('Load presets failed:', err);
+                return [];
+            }
+        }
+
+        function saveCustomPresets(presets) {
+            try {
+                localStorage.setItem(STORAGE_KEY, JSON.stringify(presets));
+            } catch (err) {
+                console.log('Save presets failed:', err);
+            }
+        }
+
+        function formatButtonLabel(text) {
+            return text.replace(/\n+/g, ' / ');
+        }
+
+        function renderCustomPresets() {
+            document.querySelectorAll('.custom-btn-wrap').forEach(el => el.remove());
+
+            const addBtn = presetButtons.querySelector('.add-btn');
+            const presets = loadCustomPresets();
+
+            presets.forEach((item, index) => {
+                const wrap = document.createElement('div');
+                wrap.className = 'custom-btn-wrap';
+
+                const btn = document.createElement('button');
+                btn.type = 'button';
+                btn.className = 'custom-btn';
+                btn.textContent = formatButtonLabel(item);
+                btn.addEventListener('click', () => triggerDisplay(item));
+
+                const delBtn = document.createElement('button');
+                delBtn.type = 'button';
+                delBtn.className = 'delete-btn';
+                delBtn.title = '移除此常用選項';
+                delBtn.setAttribute('aria-label', '移除此常用選項');
+                delBtn.textContent = '×';
+                delBtn.addEventListener('click', (e) => {
+                    e.stopPropagation();
+                    removeCustomPreset(index);
+                });
+
+                wrap.appendChild(btn);
+                wrap.appendChild(delBtn);
+                presetButtons.insertBefore(wrap, addBtn);
+            });
+        }
+
+        function addFavoriteMsg() {
+            const input = prompt("請輸入要加入常用的訊息 (換行請打 \\n)：", "在實驗室\n稍後回來");
+            if (input === null) return;
+
+            const normalized = input.replace(/\\n/g, '\n').trim();
+            if (!normalized) return;
+
+            const presets = loadCustomPresets();
+            if (!presets.includes(normalized)) {
+                presets.push(normalized);
+                saveCustomPresets(presets);
+                renderCustomPresets();
+            }
+        }
+
+        function removeCustomPreset(index) {
+            const presets = loadCustomPresets();
+            presets.splice(index, 1);
+            saveCustomPresets(presets);
+            renderCustomPresets();
+        }
 
         async function requestWakeLock() {
             try {
@@ -233,6 +382,8 @@
                 await requestWakeLock();
             }
         });
+
+        renderCustomPresets();
     </script>
 </body>
 </html>
